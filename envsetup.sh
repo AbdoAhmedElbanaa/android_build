@@ -1656,7 +1656,8 @@ function pushRepo() {
 }
 
 function generate_keys() {
-    local subject="/C=US/ST=California/L=Los Angeles/O=risingOS/OU=risingOS/CN=risingOS"
+    local default_subject="/C=EG/ST=Giza/L=6th of October/O=elbananet/OU=elbananet/CN=abdoelbanaa/emailAddress=abdelmgeedelbanaa@gmail.com"
+    local subject="${RISING_CERT_SUBJECT:-$default_subject}"
     echo "Subject string: $subject"
     local key_names=("${@}")
     if [ -d "$ANDROID_KEY_PATH" ]; then
@@ -1709,21 +1710,30 @@ function gk() {
     srcs = glob([
         \"*.pk8\",
         \"*.pem\",
+        \"*.avbpubkey\",
     ]),
     visibility = [\"//visibility:public\"],
 )"
     echo "$bazel_build_content" > vendor/lineage-priv/keys/BUILD.bazel
     if [ "$mode" == "-f" ]; then
-        local subject="/C=US/ST=California/L=Los Angeles/O=risingOS/OU=risingOS/CN=risingOS"
+        local default_subject="/C=EG/ST=Giza/L=6th of October/O=elbananet/OU=elbananet/CN=abdoelbanaa/emailAddress=abdelmgeedelbanaa@gmail.com"
+        local subject="${RISING_CERT_SUBJECT:-$default_subject}"
         cp ./development/tools/make_key $ANDROID_KEY_PATH/
         sed -i 's|2048|4096|g' $ANDROID_KEY_PATH/make_key
         for apex in com.android.adbd com.android.adservices com.android.adservices.api com.android.appsearch com.android.art com.android.bluetooth com.android.btservices com.android.cellbroadcast com.android.compos com.android.configinfrastructure com.android.connectivity.resources com.android.conscrypt com.android.devicelock com.android.extservices com.android.graphics.pdf com.android.hardware.biometrics.face.virtual com.android.hardware.biometrics.fingerprint.virtual com.android.hardware.boot com.android.hardware.cas com.android.hardware.wifi com.android.healthfitness com.android.hotspot2.osulogin com.android.i18n com.android.ipsec com.android.media com.android.media.swcodec com.android.mediaprovider com.android.nearby.halfsheet com.android.networkstack.tethering com.android.neuralnetworks com.android.ondevicepersonalization com.android.os.statsd com.android.permission com.android.resolv com.android.rkpd com.android.runtime com.android.safetycenter.resources com.android.scheduling com.android.sdkext com.android.support.apexer com.android.telephony com.android.telephonymodules com.android.tethering com.android.tzdata com.android.uwb com.android.uwb.resources com.android.virt com.android.vndk.current com.android.vndk.current.on_vendor com.android.wifi com.android.wifi.dialog com.android.wifi.resources com.google.pixel.camera.hal com.google.pixel.vibrator.hal com.qorvo.uwb; do
             if [ -f "$ANDROID_KEY_PATH/$apex.pk8" ] || [ -f "$ANDROID_KEY_PATH/$apex.x509.pem" ]; then
                 echo "Deleting existing files for $apex..."
-                rm -f "$ANDROID_KEY_PATH/$apex.pk8" "$ANDROID_KEY_PATH/$apex.x509.pem"
+                rm -f "$ANDROID_KEY_PATH/$apex.pk8" "$ANDROID_KEY_PATH/$apex.x509.pem" "$ANDROID_KEY_PATH/$apex.avbpubkey"
             fi
             echo "" | $ANDROID_KEY_PATH/make_key $ANDROID_KEY_PATH/$apex "$subject"
             openssl pkcs8 -in $ANDROID_KEY_PATH/$apex.pk8 -inform DER -nocrypt -out $ANDROID_KEY_PATH/$apex.pem
+            if [ -x "$ANDROID_BUILD_TOP/out/host/linux-x86/bin/avbtool" ]; then
+                "$ANDROID_BUILD_TOP/out/host/linux-x86/bin/avbtool" extract_public_key --key "$ANDROID_KEY_PATH/$apex.pem" --output "$ANDROID_KEY_PATH/$apex.avbpubkey"
+            elif [ -f "$ANDROID_BUILD_TOP/external/avb/avbtool.py" ]; then
+                python3 "$ANDROID_BUILD_TOP/external/avb/avbtool.py" extract_public_key --key "$ANDROID_KEY_PATH/$apex.pem" --output "$ANDROID_KEY_PATH/$apex.avbpubkey"
+            elif which avbtool >/dev/null 2>&1; then
+                avbtool extract_public_key --key "$ANDROID_KEY_PATH/$apex.pem" --output "$ANDROID_KEY_PATH/$apex.avbpubkey"
+            fi
         done
     fi
 }

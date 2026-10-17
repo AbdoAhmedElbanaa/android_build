@@ -229,11 +229,26 @@ else if get_stage("%(bcb_dev)s") == "3/3" then
   script.Print("                                             ");
   script.Print("                                             ");
 
-  androidver = target_info.GetBuildProp("ro.build.version.release")
-  buildday = target_info.GetBuildProp("ro.build.date")
-  securep = target_info.GetBuildProp("ro.build.version.security_patch")
-  device = target_info.GetBuildProp("ro.build.product")
-  manufacturer = target_info.GetBuildProp("ro.product.manufacturer")
+  try:
+    androidver = target_info.GetBuildProp("ro.build.version.release")
+  except Exception:
+    androidver = "Unknown"
+  try:
+    buildday = target_info.GetBuildProp("ro.build.date")
+  except Exception:
+    buildday = "Unknown"
+  try:
+    securep = target_info.GetBuildProp("ro.build.version.security_patch")
+  except Exception:
+    securep = "Unknown"
+  try:
+    device = target_info.GetBuildProp("ro.product.device")
+  except Exception:
+    device = target_info.device or "Unknown"
+  try:
+    manufacturer = target_info.GetBuildProp("ro.product.manufacturer")
+  except Exception:
+    manufacturer = "Unknown"
   script.Print("===============================================");
   script.Print(" Android version  : %s"%(androidver));
   script.Print(" Security patch   : %s"%(securep));
